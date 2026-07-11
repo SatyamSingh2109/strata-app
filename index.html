@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Strata — Life Quest Log</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#12151A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Strata">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12151A;
+    --surface: #1A1F26;
+    --surface-2: #21272F;
+    --line: #2B323C;
+    --ink: #EDEAE2;
+    --ink-dim: #9AA2AC;
+    --ink-faint: #5C6672;
+
+    --life: #6D6FC4;
+    --life-dim: #3A3A6B;
+    --monthly: #C4713F;
+    --monthly-dim: #6B3D25;
+    --weekly: #6E9E71;
+    --weekly-dim: #37502F;
+    --daily: #E0B84C;
+    --daily-dim: #6B5A24;
+
+    --gold: #E0B84C;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Fraunces', serif;}
+  .mono{font-family:'IBM Plex Mono', monospace;}
+
+  .app{
+    display:grid;
+    grid-template-columns: 260px 1fr;
+    min-height:100vh;
+  }
+  @media (max-width: 860px){
+    .app{grid-template-columns: 1fr;}
+    .sidebar{order:2; flex-direction:row !important; align-items:center; gap:20px; padding:20px !important;}
+    .core-wrap{display:none !important;}
+  }
+
+  /* ---------- SIDEBAR / CORE SAMPLE ---------- */
+  .sidebar{
+    background:var(--surface);
+    border-right:1px solid var(--line);
+    padding:32px 26px;
+    display:flex;
+    flex-direction:column;
+    gap:28px;
+    position:sticky;
+    top:0;
+    height:100vh;
+    overflow-y:auto;
+  }
+  .brand{
+    font-size:14px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--ink-faint);
+  }
+  .brand b{color:var(--ink); font-weight:600;}
+
+  .level-block{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .level-num{
+    font-size:56px;
+    line-height:1;
+    font-weight:600;
+    color:var(--gold);
+  }
+  .level-label{
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+  }
+  .xp-line{
+    font-size:13px;
+    color:var(--ink-dim);
+    margin-top:6px;
+  }
+  .xp-bar-track{
+    width:100%;
+    height:8px;
+    background:var(--surface-2);
+    border-radius:4px;
+    overflow:hidden;
+    margin-top:8px;
+    border:1px solid var(--line);
+  }
+  .xp-bar-fill{
+    height:100%;
+    background:linear-gradient(90deg, #9a7a2e, var(--gold));
+    border-radius:4px;
+    transition:width .5s ease;
+  }
+
+  .core-wrap{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    min-height:0;
+  }
+  .core-title{
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--ink-faint);
+  }
+  .core-sample{
+    flex:1;
+    min-height:220px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 14px);
+    background-color:#0E1114;
+    position:relative;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column-reverse;
+  }
+  .stratum{
+    width:100%;
+    flex-shrink:0;
+    position:relative;
+    transition:height .5s ease;
+    border-top:1px solid rgba(0,0,0,0.35);
+  }
+  .stratum::after{
+    content: attr(data-label);
+    position:absolute;
+    left:8px;
+    bottom:4px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:rgba(0,0,0,0.55);
+  }
+  .legend{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    font-size:12px;
+  }
+  .legend-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:var(--ink-dim);
+  }
+  .swatch{width:10px; height:10px; border-radius:2px; flex-shrink:0;}
+
+  /* ---------- MAIN ---------- */
+  main{
+    padding:40px 44px 80px;
+  }
+  .header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    margin-bottom:36px;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  h1{
+    font-size:34px;
+    margin:0;
+    font-weight:600;
+  }
+  .subtitle{
+    color:var(--ink-dim);
+    font-size:14px;
+    margin-top:6px;
+    max-width:440px;
+  }
+  .stat-pill{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:100px;
+    padding:8px 18px;
+    font-size:13px;
+    color:var(--ink-dim);
+  }
+  .stat-pill b{color:var(--ink); font-family:'IBM Plex Mono', monospace;}
+
+  .board{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+    gap:20px;
+  }
+
+  .col{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:20px 20px 18px;
+    display:flex;
+    flex-direction:column;
+    min-height:220px;
+  }
+  .col-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:4px;
+  }
+  .col-dot{width:9px; height:9px; border-radius:50%;}
+  .col-title{
+    font-family:'Fraunces', serif;
+    font-size:19px;
+    font-weight:600;
+  }
+  .col-sub{
+    font-size:11.5px;
+    color:var(--ink-faint);
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    margin-bottom:16px;
+  }
+
+  .add-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .add-row input{
+    flex:1;
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:9px 11px;
+    color:var(--ink);
+    font-size:13.5px;
+    font-family:'Inter', sans-serif;
+  }
+  .add-row input:focus{outline:1.5px solid var(--ink-faint);}
+  .add-row button{
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    border-radius:8px;
+    padding:0 14px;
+    font-size:16px;
+    cursor:pointer;
+    transition:background .15s;
+  }
+  .add-row button:hover{background:var(--line);}
+
+  .task-list{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    flex:1;
+  }
+  .task{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:9px 6px;
+    border-radius:8px;
+    transition:background .15s;
+  }
+  .task:hover{background:var(--surface-2);}
+  .check{
+    width:18px;
+    height:18px;
+    border-radius:5px;
+    border:1.5px solid var(--ink-faint);
+    flex-shrink:0;
+    margin-top:1px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    transition:all .15s;
+    background:transparent;
+  }
+  .check.done{
+    background:var(--gold);
+    border-color:var(--gold);
+    color:#12151A;
+  }
+  .task-title{
+    flex:1;
+    font-size:14px;
+    cursor:pointer;
+    line-height:1.4;
+  }
+  .task-title.done{
+    color:var(--ink-faint);
+    text-decoration:line-through;
+  }
+  .task-pts{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--ink-faint);
+    margin-top:2px;
+    white-space:nowrap;
+  }
+  .del{
+    background:none;
+    border:none;
+    color:var(--ink-faint);
+    cursor:pointer;
+    font-size:15px;
+    padding:2px 4px;
+    opacity:0;
+    transition:opacity .15s;
+  }
+  .task:hover .del{opacity:1;}
+
+  .empty{
+    color:var(--ink-faint);
+    font-size:13px;
+    font-style:italic;
+    padding:14px 6px;
+  }
+
+  .toast{
+    position:fixed;
+    top:24px;
+    left:50%;
+    transform:translateX(-50%) translateY(-20px);
+    background:var(--gold);
+    color:#12151A;
+    padding:12px 22px;
+    border-radius:100px;
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:15px;
+    opacity:0;
+    pointer-events:none;
+    transition:all .35s cubic-bezier(.2,.8,.2,1);
+    z-index:50;
+    box-shadow:0 8px 30px rgba(224,184,76,0.25);
+  }
+  .toast.show{
+    opacity:1;
+    transform:translateX(-50%) translateY(0);
+  }
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:4px;}
+
+  button:focus-visible, input:focus-visible, .check:focus-visible{
+    outline:2px solid var(--gold);
+    outline-offset:2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><b>STRATA</b> · quest log</div>
+
+    <div class="level-block">
+      <div class="level-num mono" id="levelNum">1</div>
+      <div class="level-label">Current Level</div>
+      <div class="xp-line mono" id="xpLine">0 / 100 XP</div>
+      <div class="xp-bar-track"><div class="xp-bar-fill" id="xpFill" style="width:0%"></div></div>
+    </div>
+
+    <div class="core-wrap">
+      <div class="core-title">Core sample — layers of effort</div>
+      <div class="core-sample" id="coreSample"></div>
+      <div class="legend">
+        <div class="legend-row"><span class="swatch" style="background:var(--life)"></span>Life goals</div>
+        <div class="legend-row"><span class="swatch" style="background:var(--monthly)"></span>Monthly goals</div>
+        <div class="legend-row"><span class="swatch" style="background:var(--weekly)"></span>Weekly goals</div>
+        <div class="legend-row"><span class="swatch" style="background:var(--daily)"></span>Daily goals</div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="header">
+      <div>
+        <h1>Your quest log</h1>
+        <div class="subtitle">Every task you finish adds a layer to your core sample and pushes you toward the next level. Daily tasks are the thin, fast layers — life goals are the bedrock.</div>
+      </div>
+      <div class="stat-pill" id="totalPill">Total earned: <b>0 XP</b></div>
+    </div>
+
+    <div class="board" id="board"></div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CATEGORIES = [
+  { key:'life',    label:'Life Goals',    sub:'The bedrock — decades in the making', points:150, color:'var(--life)' },
+  { key:'monthly', label:'Monthly Goals', sub:"This month's stratum",              points:60,  color:'var(--monthly)' },
+  { key:'weekly',  label:'Weekly Goals',  sub:"This week's layer",                 points:25,  color:'var(--weekly)' },
+  { key:'daily',   label:'Daily Goals',   sub:"Today's fine sediment",             points:10,  color:'var(--daily)' },
+];
+
+const STORAGE_KEY = 'strata-goals-v1';
+let goals = []; // {id, category, title, points, done}
+
+function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+
+function xpForLevel(n){
+  // triangular growth: total XP needed to REACH level n (n>=1 => level1 starts at 0)
+  // cumulative requirement grows each level
+  let total = 0;
+  for(let i=1;i<n;i++){ total += 90 + i*35; }
+  return total;
+}
+function levelFromXP(xp){
+  let lvl = 1;
+  while(xp >= xpForLevel(lvl+1)){ lvl++; }
+  return lvl;
+}
+
+async function loadGoals(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      goals = JSON.parse(raw);
+    } else {
+      goals = seedGoals();
+      await saveGoals();
+    }
+  }catch(e){
+    goals = seedGoals();
+  }
+  render();
+}
+
+function seedGoals(){
+  return [
+    { id: uid(), category:'life', title:'Write and publish a book', points:150, done:false },
+    { id: uid(), category:'monthly', title:'Run a 10k without stopping', points:60, done:false },
+    { id: uid(), category:'weekly', title:'Cook 3 new recipes', points:25, done:false },
+    { id: uid(), category:'daily', title:'Read for 20 minutes', points:10, done:false },
+  ];
+}
+
+async function saveGoals(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(goals));
+  }catch(e){
+    console.error('Save failed', e);
+  }
+}
+
+function totalXP(){
+  return goals.filter(g=>g.done).reduce((s,g)=>s+g.points,0);
+}
+function xpByCategory(cat){
+  return goals.filter(g=>g.done && g.category===cat).reduce((s,g)=>s+g.points,0);
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+function render(){
+  const xp = totalXP();
+  const level = levelFromXP(xp);
+  const currentFloor = xpForLevel(level);
+  const nextFloor = xpForLevel(level+1);
+  const span = nextFloor - currentFloor;
+  const progress = span > 0 ? Math.min(100, ((xp-currentFloor)/span)*100) : 100;
+
+  document.getElementById('levelNum').textContent = level;
+  document.getElementById('xpLine').textContent = `${xp} / ${nextFloor} XP`;
+  document.getElementById('xpFill').style.width = progress+'%';
+  document.getElementById('totalPill').innerHTML = `Total earned: <b>${xp} XP</b>`;
+
+  // core sample strata
+  const core = document.getElementById('coreSample');
+  core.innerHTML = '';
+  const maxPerCat = Math.max(1, ...CATEGORIES.map(c=>xpByCategory(c.key)));
+  // scale relative to the biggest single category so it visually fills, but cap total
+  const totalHeightBasis = CATEGORIES.reduce((s,c)=>s+xpByCategory(c.key), 0) || 1;
+  CATEGORIES.slice().reverse().forEach(cat=>{
+    const val = xpByCategory(cat.key);
+    const pct = Math.max(val>0?6:0, (val/Math.max(totalHeightBasis,300))*100);
+    const div = document.createElement('div');
+    div.className = 'stratum';
+    div.style.height = pct+'%';
+    div.style.background = cat.color;
+    div.setAttribute('data-label', val>0?`${cat.label} · ${val}`:'');
+    core.appendChild(div);
+  });
+
+  // board
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  CATEGORIES.forEach(cat=>{
+    const col = document.createElement('div');
+    col.className = 'col';
+    col.innerHTML = `
+      <div class="col-head">
+        <span class="col-dot" style="background:${cat.color}"></span>
+        <span class="col-title">${cat.label}</span>
+      </div>
+      <div class="col-sub">${cat.sub} · ${cat.points} pts each</div>
+      <div class="add-row">
+        <input type="text" placeholder="Add a ${cat.label.toLowerCase().replace(' goals','')} goal…" data-cat="${cat.key}" />
+        <button data-cat="${cat.key}">+</button>
+      </div>
+      <div class="task-list" data-cat="${cat.key}"></div>
+    `;
+    board.appendChild(col);
+
+    const list = col.querySelector('.task-list');
+    const catGoals = goals.filter(g=>g.category===cat.key);
+    if(catGoals.length===0){
+      list.innerHTML = `<div class="empty">No goals yet. Add your first one above.</div>`;
+    } else {
+      catGoals.forEach(g=>{
+        const row = document.createElement('div');
+        row.className = 'task';
+        row.innerHTML = `
+          <button class="check ${g.done?'done':''}" aria-label="Toggle complete">${g.done?'✓':''}</button>
+          <div class="task-title ${g.done?'done':''}">${escapeHtml(g.title)}</div>
+          <div class="task-pts">+${g.points}</div>
+          <button class="del" aria-label="Delete">×</button>
+        `;
+        row.querySelector('.check').addEventListener('click', ()=>toggleGoal(g.id));
+        row.querySelector('.task-title').addEventListener('click', ()=>toggleGoal(g.id));
+        row.querySelector('.del').addEventListener('click', ()=>deleteGoal(g.id));
+        list.appendChild(row);
+      });
+    }
+
+    const input = col.querySelector('input');
+    const addBtn = col.querySelector('button[data-cat]');
+    const submit = ()=>{
+      const val = input.value.trim();
+      if(!val) return;
+      addGoal(cat.key, val, cat.points);
+      input.value='';
+    };
+    addBtn.addEventListener('click', submit);
+    input.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); });
+  });
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+async function addGoal(category, title, points){
+  goals.push({ id:uid(), category, title, points, done:false });
+  await saveGoals();
+  render();
+}
+
+async function toggleGoal(id){
+  const g = goals.find(x=>x.id===id);
+  if(!g) return;
+  const wasDone = g.done;
+  g.done = !g.done;
+  await saveGoals();
+  render();
+  if(!wasDone && g.done){
+    showToast(`+${g.points} XP earned`);
+  }
+}
+
+async function deleteGoal(id){
+  goals = goals.filter(x=>x.id!==id);
+  await saveGoals();
+  render();
+}
+
+loadGoals();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(err => {
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+</script>
+
+</body>
+</html>
